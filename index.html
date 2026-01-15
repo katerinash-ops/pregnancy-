@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pregnancy Test Explosion</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0;
+            background: url('https://images.unsplash.com/photo-1522337660859-02fbefca4702?q=80&w=1000&auto=format&fit=crop') center/cover;
+            height: 100vh; overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+
+        /* ХОЛСТ ДЛЯ ФЕЙЕРВЕРКА (Самый верхний слой) */
+        #fireworks-canvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 99999;
+        }
+
+        /* ЭФФЕКТ ВСПЫШКИ */
+        #flash-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; opacity: 0; pointer-events: none; z-index: 99998;
+            transition: opacity 0.5s ease-out;
+        }
+
+        .app-interface {
+            position: relative; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: space-evenly; padding: 20px;
+            z-index: 10;
+        }
+
+        .header-text { text-align: center; margin-top: 40px; }
+        .header-text h1 { font-size: 28px; color: #222; margin: 0; line-height: 1.2; font-weight: 800; }
+        .header-text p { margin-top: 10px; color: #666; font-size: 16px; font-weight: 500; }
+
+        .scanner-wrapper {
+            position: relative;
+            width: 280px; height: 280px;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        .scanner-circle {
+            position: relative; width: 100%; height: 100%;
+            border-radius: 50%; border: 8px solid white;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            background: #dbe4f0;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden; z-index: 10;
+        }
+
+        /* Иконки саспенса (Мигалки) */
+        .suspense-icon {
+            position: absolute;
+            top: 50%; transform: translateY(-50%) scale(0.5);
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 30px; color: white; font-weight: bold;
+            opacity: 0; transition: all 0.2s ease-in-out;
+            z-index: 20; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .suspense-cross { left: -80px; background: #ff3b30; }
+        .suspense-check { right: -80px; background: #2ecc71; }
+        .pop-in { opacity: 1 !important; transform: translateY(-50%) scale(1.1) !important; }
+
+        /* Тест */
+        .test-stick {
+            position: relative; width: 220px; height: 45px;
+            background: linear-gradient(to bottom, #fff 0%, #f0f0f0 100%);
+            border-radius: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            display: flex; align-items: center; transform: rotate(-10deg);
+        }
+        .cap { width: 55px; height: 100%; background: #3655b3; border-radius: 25px 0 0 25px; border-right: 2px solid #2a438c; }
+        .window { position: relative; width: 110px; height: 22px; background: #e0e0e0; border-radius: 12px; margin-left: 15px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .paper { width: 95%; height: 80%; background: #fff; border-radius: 8px; position: relative; overflow: hidden; }
+        .lines { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; justify-content: center; gap: 10px; align-items: center; }
+        .line { width: 4px; height: 14px; background: #d63384; border-radius: 2px; opacity: 0; transition: opacity 0.5s; }
+        .dye { position: absolute; top: 0; bottom: 0; left: -100%; width: 100%; background: linear-gradient(90deg, transparent 0%, rgba(214, 51, 132, 0.3) 30%, rgba(214, 51, 132, 0.9) 95%, transparent 100%); z-index: 10; }
+
+        /* Финальная галочка */
+        .final-icon {
+            position: absolute; bottom: 30px; right: 40px;
+            width: 50px; height: 50px; background: #2ecc71;
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            color: white; font-size: 30px; box-shadow: 0 5px 15px rgba(46, 204, 113, 0.4);
+            transform: scale(0); transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 30;
+        }
+
+        .uterus-img { width: 120px; margin-bottom: 40px; opacity: 0.6; filter: drop-shadow(0 0 10px rgba(255, 182, 193, 0.5)); }
+        .uterus-active { opacity: 1; animation: glow 1.5s infinite alternate; }
+        @keyframes glow { from { filter: drop-shadow(0 0 5px rgba(255, 182, 193, 0.5)); transform: scale(1); } to { filter: drop-shadow(0 0 20px rgba(255, 105, 180, 1)); transform: scale(1.05); } }
+
+        #btn { position: absolute; bottom: 30px; padding: 15px 40px; background: #333; color: #fff; border: none; border-radius: 30px; font-size: 18px; font-weight: bold; z-index: 100; }
+    </style>
+</head>
+<body>
+
+    <div id="flash-overlay"></div>
+    <canvas id="fireworks-canvas"></canvas>
+
+    <div class="app-interface">
+        <div class="header-text">
+            <h1 id="title">The results are<br>being tested...</h1>
+            <p id="status">Press Start & hold flat</p>
+        </div>
+
+        <div class="scanner-wrapper">
+            <div class="suspense-icon suspense-cross" id="susCross">✖</div>
+            <div class="suspense-icon suspense-check" id="susCheck">✔</div>
+
+            <div class="scanner-circle">
+                <div class="test-stick">
+                    <div class="cap"></div>
+                    <div class="window">
+                        <div class="paper">
+                            <div class="lines">
+                                <div class="line" id="line1"></div>
+                                <div class="line" id="line2"></div>
+                            </div>
+                            <div class="dye" id="dye"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="final-icon" id="finalCheck">✔</div>
+            </div>
+        </div>
+
+        <img src="https://cdn-icons-png.flaticon.com/512/4913/4913197.png" class="uterus-img" id="uterus" alt="uterus">
+    </div>
+
+    <button id="btn">Start Test</button>
+
+<script>
+    const btn = document.getElementById('btn');
+    const title = document.getElementById('title');
+    const status = document.getElementById('status');
+    const dye = document.getElementById('dye');
+    const line1 = document.getElementById('line1');
+    const line2 = document.getElementById('line2');
+    const finalCheck = document.getElementById('finalCheck');
+    const uterus = document.getElementById('uterus');
+    const susCross = document.getElementById('susCross');
+    const susCheck = document.getElementById('susCheck');
+    const flashOverlay = document.getElementById('flash-overlay');
+
+    let isRunning = false;
+    let progress = 0;
+    let isFlat = false;
+    let suspenseInterval = null;
+    let flashingStopped = false; 
+
+    // --- ВСТРОЕННЫЙ ДВИЖОК ФЕЙЕРВЕРКА (БЕЗ БИБЛИОТЕК) ---
+    const canvas = document.getElementById('fireworks-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function createExplosion() {
+        // Создаем 300 частиц
+        for (let i = 0; i < 300; i++) {
+            particles.push({
+                x: window.innerWidth / 2,
+                y: window.innerHeight / 2,
+                // Случайная скорость во все стороны
+                vx: (Math.random() - 0.5) * 25, 
+                vy: (Math.random() - 0.5) * 25, 
+                size: Math.random() * 6 + 4,
+                color: `hsl(${Math.random() * 360}, 100%, 50%)`, // Радужные цвета
+                life: 100, // Время жизни
+                gravity: 0.5
+            });
+        }
+        animateFireworks();
+    }
+
+    function animateFireworks() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        particles.forEach((p, index) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.2; // Гравитация
+            p.life--;
+            
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.life / 100; // Исчезает в конце
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (p.life <= 0) particles.splice(index, 1);
+        });
+
+        if (particles.length > 0) {
+            requestAnimationFrame(animateFireworks);
+        }
+    }
+    // ----------------------------------------------------
+
+    btn.addEventListener('click', async () => {
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            try {
+                const resp = await DeviceMotionEvent.requestPermission();
+                if (resp === 'granted') start();
+                else alert('Need permissions!');
+            } catch (e) { console.log(e); }
+        } else {
+            start();
+        }
+    });
+
+    function start() {
+        btn.style.display = 'none';
+        status.innerText = "Place phone FLAT on wrist";
+        isRunning = true;
+        uterus.classList.add('uterus-active');
+        
+        startSuspenseAnimation();
+
+        window.addEventListener('deviceorientation', checkPos);
+        requestAnimationFrame(anim);
+    }
+
+    function startSuspenseAnimation() {
+        let toggle = true; 
+        susCross.classList.add('pop-in');
+
+        suspenseInterval = setInterval(() => {
+            if (flashingStopped) return; 
+
+            if (isFlat) { 
+                toggle = !toggle;
+                if (toggle) {
+                    susCheck.classList.remove('pop-in');
+                    susCross.classList.add('pop-in');
+                } else {
+                    susCross.classList.remove('pop-in');
+                    susCheck.classList.add('pop-in');
+                }
+            } else {
+                susCross.classList.remove('pop-in');
+                susCheck.classList.remove('pop-in');
+            }
+        }, 350);
+    }
+
+    function checkPos(e) {
+        if (!isRunning) return;
+        const beta = Math.abs(e.beta);
+        const gamma = Math.abs(e.gamma);
+        if (beta < 10 && gamma < 10) {
+            isFlat = true;
+            status.style.color = "#333";
+            status.innerText = "Analyzing...";
+        } else {
+            isFlat = false;
+            status.style.color = "red";
+            status.innerText = "Keep phone FLAT!";
+        }
+    }
+
+    function anim() {
+        if (!isRunning) return;
+        if (isFlat) progress += 0.5;
+
+        const pos = progress - 100;
+        dye.style.left = pos + '%';
+
+        if (progress > 120) line1.style.opacity = (progress - 120) / 30;
+        if (progress > 150) line2.style.opacity = (progress - 150) / 30;
+
+        // Останавливаем мигание как только полоски появились
+        if (progress > 180 && !flashingStopped) {
+            flashingStopped = true;
+            clearInterval(suspenseInterval);
+            susCross.classList.remove('pop-in');
+            susCheck.classList.remove('pop-in');
+        }
+
+        if (progress >= 300) {
+            finish();
+            return;
+        }
+        requestAnimationFrame(anim);
+    }
+
+    function finish() {
+        isRunning = false;
+        dye.style.opacity = '0';
+        
+        // 1. Показываем финальную галочку
+        finalCheck.style.transform = 'scale(1.2)';
+        
+        // 2. Вспышка экрана
+        flashOverlay.style.opacity = '0.8';
+        setTimeout(() => { flashOverlay.style.opacity = '0'; }, 300);
+
+        // 3. ЗАПУСКАЕМ ВЗРЫВ
+        createExplosion();
+        
+        title.innerText = "Test Complete";
+        status.innerText = "Positive";
+        status.style.color = "#2ecc71";
+        status.style.fontWeight = "bold";
+        status.style.fontSize = "24px";
+        
+        uterus.classList.remove('uterus-active');
+        uterus.style.opacity = '1';
+    }
+</script>
+
+</body>
+</html>
